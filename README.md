@@ -117,6 +117,12 @@ Find your key here https://busmaps.com/en/developers/profile#api
 The local config is ignored by Git and is copied to the build output for local
 runs. Other RPC commands continue to prompt for their request fields.
 
+The `translated-routes` command uses Geoapify to convert the prompted origin
+and destination address names into `latitude,longitude` coordinates before
+calling the routes service. It prints the elapsed lookup time for each address.
+Set the `GEOAPIFY_API_KEY` environment variable to your Geoapify key before
+starting the client.
+
 In another terminal:
 
 ```powershell

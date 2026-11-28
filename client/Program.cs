@@ -1,8 +1,10 @@
 using System.Collections;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using BusGrpc.Client;
 using Google.Protobuf;
 using Google.Protobuf.Reflection;
 using Grpc.Core;
@@ -21,6 +23,7 @@ internal static class Program
         PedestrianRoute,
         VehiclePositions,
         Routes,
+        TranslatedRoutes,
         StopsInRadius,
         Trip
     }
@@ -35,9 +38,12 @@ internal static class Program
         { "pedestrian-route", CommandsEnum.PedestrianRoute },
         { "vehicle-positions", CommandsEnum.VehiclePositions },
         { "routes", CommandsEnum.Routes },
+        { "translated-routes", CommandsEnum.TranslatedRoutes },
         { "stops-in-radius", CommandsEnum.StopsInRadius },
         { "trip", CommandsEnum.Trip }
     };
+
+    private static readonly HttpClient GeocodingHttpClient = new();
 
     private sealed class ClientConfig
     {
@@ -132,6 +138,15 @@ internal static class Program
             case InvalidDataException dataException:
                 Console.Error.WriteLine($"Invalid local client configuration: {dataException.Message}");
                 return null;
+            case HttpRequestException httpException:
+                Console.Error.WriteLine($"Geoapify request failed: {httpException.Message}");
+                return null;
+            case InvalidOperationException operationException:
+                Console.Error.WriteLine($"Request could not be completed: {operationException.Message}");
+                return null;
+            case ArgumentException argumentException:
+                Console.Error.WriteLine($"Invalid request value: {argumentException.Message}");
+                return null;
             default:
                 Console.Error.WriteLine($"Unexpected error: {exception}");
                 return 1;
@@ -166,6 +181,10 @@ internal static class Program
             CommandsEnum.StopsInRadius => SendAsync<StopsInRadiusRequest, StopsInRadiusResponse>(
                 request => new StopsInRadiusService.StopsInRadiusServiceClient(channel)
                     .GetStopsInRadiusAsync(request).ResponseAsync),
+            CommandsEnum.TranslatedRoutes => SendAsync<RoutesRequest, RoutesResponse>(
+                request => new RouteService.RouteServiceClient(channel).GetRoutesAsync(request).ResponseAsync,
+                configureRequest: request => request.Key = ReadRoutesKeyFromConfig(),
+                prepareRequestAsync: PrepareTranslatedRoutesAsync),
             CommandsEnum.Trip => SendAsync<TripRequest, TripResponse>(
                 request => new TripService.TripServiceClient(channel).GetTripAsync(request).ResponseAsync),
             _ => throw new ArgumentOutOfRangeException(nameof(command), command, "Unknown RPC.")
@@ -173,13 +192,16 @@ internal static class Program
 
     private static async Task SendAsync<TRequest, TResponse>(
         Func<TRequest, Task<TResponse>> send,
-        Action<TRequest>? configureRequest = null)
+        Action<TRequest>? configureRequest = null,
+        Func<TRequest, Task>? prepareRequestAsync = null)
         where TRequest : IMessage<TRequest>, new()
         where TResponse : IMessage<TResponse>, new()
     {
         var request = new TRequest();
         configureRequest?.Invoke(request);
         PromptForMessage(request, request.Descriptor.Name);
+        if (prepareRequestAsync is not null)
+            await prepareRequestAsync(request);
 
         TResponse response = await send(request);
         using var document = JsonDocument.Parse(JsonFormatter.Default.Format(response));
@@ -296,4 +318,53 @@ internal static class Program
                 when double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) => value,
             _ => throw new FormatException($"'{input}' is not a valid {field.FieldType} for '{field.Name}'.")
         };
+
+    private static async Task PrepareTranslatedRoutesAsync(RoutesRequest request)
+    {
+        var apiKey = Environment.GetEnvironmentVariable("GEOAPIFY_API_KEY");
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            throw new InvalidOperationException(
+                "Set the GEOAPIFY_API_KEY environment variable to use translated-routes.");
+        }
+
+        var originTask = GeocodeAddressWithTimingAsync(
+            request.Origin,
+            apiKey);
+        var destinationTask = GeocodeAddressWithTimingAsync(
+            request.Destination,
+            apiKey);
+        await Task.WhenAll(originTask, destinationTask);
+
+        var origin = await originTask;
+        var destination = await destinationTask;
+        Console.WriteLine(
+            $"Geoapify origin lookup: {FormatElapsed(origin.Elapsed)} ms; " +
+            $"destination lookup: {FormatElapsed(destination.Elapsed)} ms.");
+
+        request.Origin = FormatRouteLocation(origin.Coordinates);
+        request.Destination = FormatRouteLocation(destination.Coordinates);
+    }
+
+    private static async Task<(GeoCoordinates Coordinates, TimeSpan Elapsed)> GeocodeAddressWithTimingAsync(
+        string address,
+        string apiKey)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        var coordinates = await GeoapifyGeocoder.GeocodeAddressAsync(
+            GeocodingHttpClient,
+            address,
+            apiKey);
+        stopwatch.Stop();
+        return (coordinates, stopwatch.Elapsed);
+    }
+
+    private static string FormatElapsed(TimeSpan elapsed) =>
+        elapsed.TotalMilliseconds.ToString("F1", CultureInfo.InvariantCulture);
+
+    private static string FormatRouteLocation(GeoCoordinates coordinates) =>
+        string.Concat(
+            coordinates.Latitude.ToString("R", CultureInfo.InvariantCulture),
+            ",",
+            coordinates.Longitude.ToString("R", CultureInfo.InvariantCulture));
 }
