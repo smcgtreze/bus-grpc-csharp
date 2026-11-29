@@ -204,12 +204,124 @@ internal static class Program
             await prepareRequestAsync(request);
 
         TResponse response = await send(request);
-        using var document = JsonDocument.Parse(JsonFormatter.Default.Format(response));
-        var formattedJson = JsonSerializer.Serialize(
-            document.RootElement,
-            new JsonSerializerOptions { WriteIndented = true });
-        Console.WriteLine(formattedJson);
+        var displayResponse = SelectDisplayResponse(response);
+        Console.WriteLine(JsonSerializer.Serialize(
+            displayResponse,
+            new JsonSerializerOptions
+            {
+                WriteIndented = true,
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            }
+            ));
     }
+
+    private static object SelectDisplayResponse<TResponse>(TResponse response)
+        where TResponse : IMessage
+    {
+        if (response is not RoutesResponse routesResponse)
+        {
+            using var document = JsonDocument.Parse(JsonFormatter.Default.Format(response));
+            return document.RootElement.Clone();
+        }
+
+        return new
+        {
+            routes = routesResponse.Routes
+                .OrderBy(route => route.Duration)
+                .Take(3)
+                .Select(route => new
+                {
+                    route.Duration,
+                    route.Transfers,
+                    sections = route.Sections.Select(section => new
+                    {
+                        section.Type,
+                        travelSummary = section.TravelSummary is null
+                            ? null
+                            : new
+                            {
+                                section.TravelSummary.Duration,
+                                section.TravelSummary.Length
+                            },
+                        departure = ProjectDeparture(section.Departure),
+                        arrival = ProjectArrival(section.Arrival),
+                        //section.Polyline,
+                        transport = ProjectTransport(section.Transport),
+                        intermediateStops = section.IntermediateStops.Select(stop => new
+                        {
+                            departure = ProjectDeparture(stop.Departure)
+                        })
+                    }),
+                    route.WalkingDistance,
+                    route.WalkingDuration,
+                    route.WalkingCalories,
+                    route.Co2EmissionKg,
+                    route.Co2SavedComparedToCarKg,
+                    route.RegionName
+                })
+        };
+    }
+
+    private static object? ProjectDeparture(Departure? departure) =>
+        departure is null
+            ? null
+            : new
+            {
+                departure.Time,
+                //departure.PlatformCode,
+                //departure.RtDeparture,
+                place = ProjectPlace(departure.Place)
+            };
+
+    private static object? ProjectArrival(Arrival? arrival) =>
+        arrival is null
+            ? null
+            : new
+            {
+                arrival.Time,
+                arrival.RtArrival,
+                place = ProjectPlace(arrival.Place)
+            };
+
+    private static object? ProjectPlace(Place? place) =>
+        place is null
+            ? null
+            : new
+            {
+                place.Name,
+                //place.UrlStopName,
+                place.Type,
+                location = place.Location is null
+                    ? null
+                    : new
+                    {
+                        place.Location.Lat,
+                        place.Location.Lng
+                    },
+                //place.CountryIso,
+                //place.CountryUrl,
+                place.WheelchairBoarding,
+                //place.Description,
+                //place.StopCode
+            };
+
+    private static object? ProjectTransport(Transport? transport) =>
+        transport is null
+            ? null
+            : new
+            {
+                transport.Mode,
+                //transport.CountryIso,
+                //transport.CountryUrl,
+                //transport.Headsign,
+                transport.ShortName,
+                //transport.UrlRouteShortName,
+                transport.LongName,
+                //transport.Color,
+                //transport.TextColor,
+                transport.WheelchairAccessible,
+                transport.Name
+            };
 
     private static void PromptForMessage(IMessage message, string fieldPath)
     {
