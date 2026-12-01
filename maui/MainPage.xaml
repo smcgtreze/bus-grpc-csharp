@@ -1,0 +1,127 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="BusGrpc.Maui.MainPage"
+             BackgroundColor="#F4F7FB">
+
+    <Grid RowDefinitions="72,*" ColumnDefinitions="280,*"
+          Padding="18" RowSpacing="14" ColumnSpacing="14">
+
+        <Border Grid.Row="0" Grid.ColumnSpan="2"
+                StrokeThickness="0" BackgroundColor="#16324F"
+                Padding="22,12" StrokeShape="RoundRectangle 16">
+            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                <VerticalStackLayout>
+                    <Label Text="Bus gRPC Console" TextColor="White"
+                           FontSize="21" FontAttributes="Bold"/>
+                    <Label Text="GTFS transport service client"
+                           TextColor="#BFD4E8" FontSize="12"/>
+                </VerticalStackLayout>
+                <HorizontalStackLayout Grid.Column="1" Spacing="10" VerticalOptions="Center">
+                    <Label Text="Server" TextColor="#DCE8F4" VerticalOptions="Center"/>
+                    <Border Stroke="#547795" StrokeThickness="1"
+                            BackgroundColor="#FFFFFF" StrokeShape="RoundRectangle 8"
+                            Padding="8,0" WidthRequest="260">
+                        <Entry x:Name="ServerEntry" Text="http://localhost:5000"
+                               TextColor="#18324A" PlaceholderColor="#7A8EA1"
+                               ClearButtonVisibility="WhileEditing"/>
+                    </Border>
+                </HorizontalStackLayout>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Grid.Column="0" StrokeThickness="0"
+                BackgroundColor="White" Padding="14"
+                StrokeShape="RoundRectangle 16">
+            <Grid RowDefinitions="Auto,*">
+                <Label Text="RPC METHODS" TextColor="#718096"
+                       FontSize="12" FontAttributes="Bold" Margin="8,4,8,10"/>
+                <CollectionView Grid.Row="1" x:Name="CommandList"
+                                SelectionMode="Single"
+                                SelectionChanged="OnCommandChanged">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Padding="4,3">
+                                <Border StrokeThickness="0" Padding="12,10"
+                                        BackgroundColor="Transparent"
+                                        StrokeShape="RoundRectangle 10">
+                                    <VisualStateManager.VisualStateGroups>
+                                        <VisualStateGroup Name="CommonStates">
+                                            <VisualState Name="Normal">
+                                                <VisualState.Setters>
+                                                    <Setter Property="BackgroundColor" Value="Transparent"/>
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                            <VisualState Name="Selected">
+                                                <VisualState.Setters>
+                                                    <Setter Property="BackgroundColor" Value="#E6EFF7"/>
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                        </VisualStateGroup>
+                                    </VisualStateManager.VisualStateGroups>
+                                    <Label Text="{Binding}"
+                                           TextColor="#16324F" FontAttributes="Bold"/>
+                                </Border>
+                            </Grid>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" Grid.Column="1"
+              RowDefinitions="Auto,*" RowSpacing="14">
+            <Border Grid.Row="0" StrokeThickness="0"
+                    BackgroundColor="White" Padding="18"
+                    StrokeShape="RoundRectangle 16">
+                <Grid RowDefinitions="Auto,Auto" RowSpacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <VerticalStackLayout>
+                            <Label Text="REQUEST" TextColor="#718096"
+                                   FontSize="12" FontAttributes="Bold"/>
+                            <Label x:Name="SelectedCommandLabel"
+                                   Text="Select a method"
+                                   TextColor="#16324F" FontSize="18" FontAttributes="Bold"/>
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" x:Name="ExecuteButton"
+                                Text="Execute RPC" Clicked="OnExecuteClicked"
+                                BackgroundColor="#176B87" TextColor="White"
+                                FontAttributes="Bold" CornerRadius="10"
+                                Padding="18,10"/>
+                    </Grid>
+
+                    <ScrollView Grid.Row="1" MaximumHeightRequest="270"
+                                VerticalScrollBarVisibility="Always"
+                                HorizontalScrollBarVisibility="Always">
+                        <VerticalStackLayout x:Name="RequestFields" Spacing="10"/>
+                    </ScrollView>
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="1" StrokeThickness="0"
+                    BackgroundColor="#102A43" Padding="18"
+                    StrokeShape="RoundRectangle 16">
+                <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                        <Border HeightRequest="8" WidthRequest="8"
+                                StrokeThickness="0" BackgroundColor="#48C78E"
+                                StrokeShape="RoundRectangle 4"/>
+                        <Label Text="RESPONSE" TextColor="#C9D6E2"
+                               FontSize="12" FontAttributes="Bold"/>
+                    </HorizontalStackLayout>
+                    <ScrollView Grid.Row="1"
+                                VerticalScrollBarVisibility="Always"
+                                HorizontalScrollBarVisibility="Always">
+                        <Editor x:Name="ResponseEditor"
+                                IsReadOnly="True"
+                                Text="Results will appear here."
+                                TextColor="#EAF2F8"
+                                BackgroundColor="Transparent"
+                                FontFamily="Consolas" FontSize="13"
+                                AutoSize="TextChanges"/>
+                    </ScrollView>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</ContentPage>

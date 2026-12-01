@@ -99,6 +99,21 @@ Enter `exit` at the RPC prompt to quit. The client includes commands for all
 ten exposed RPCs; request fields are defined in the [protobuf files](../proto).
 Press Enter on a scalar prompt to leave its default value unchanged.
 
+## Use the MAUI GUI client
+
+Run the Windows desktop application:
+
+```powershell
+dotnet run --project .\maui\BusGrpc.Maui.csproj
+```
+
+The GUI provides the same ten RPC commands as the CLI. Select a method, enter
+its request fields, and select **Execute RPC**. The server address defaults to
+`http://localhost:5000` and can be changed in the header. Repeated fields accept
+comma-separated values. The `routes` and `translated-routes` commands use
+`client\appsettings.local.json`; `translated-routes` also requires
+`GEOAPIFY_API_KEY`.
+
 For the `routes` command, the `RoutesRequest.key` values are read from
 `client\appsettings.local.json` rather than prompted for. Create that local file
 with this structure and fill in your own key:
