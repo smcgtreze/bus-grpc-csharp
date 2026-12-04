@@ -70,11 +70,11 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<ProjectReference Include="..\lib\BusGrpc.Client.Shared.csproj" />
 		<ProjectReference Include="..\service\BusGrpc.Services.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
-		<Compile Include="..\client\GeoapifyGeocoder.cs" Link="GeoapifyGeocoder.cs" />
 		<None Include="..\client\appsettings.local.json"
 		      CopyToOutputDirectory="PreserveNewest"
 		      CopyToPublishDirectory="Never"

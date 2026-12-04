@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\lib\BusGrpc.Client.Shared.csproj" />
     <ProjectReference Include="..\service\BusGrpc.Services.csproj" />
     <PackageReference Include="Grpc.Net.Client" Version="2.52.0" />
   </ItemGroup>

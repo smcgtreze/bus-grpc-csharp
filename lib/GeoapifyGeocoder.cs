@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace BusGrpc.Client;
+namespace BusGrpc.Client.Shared;
 
 public readonly record struct GeoCoordinates(double Latitude, double Longitude);
 
