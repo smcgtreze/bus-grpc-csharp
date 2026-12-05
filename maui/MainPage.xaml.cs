@@ -100,13 +100,15 @@ public partial class MainPage : ContentPage
 
             using var channel = GrpcChannel.ForAddress(address);
             var response = await InvokeAsync(channel, _selectedCommand);
-            if (_selectedCommand == "translated-routes")
+            if (_selectedCommand is "routes" or "translated-routes")
             {
                 if (response is not RoutesResponse routesResponse)
-                    throw new InvalidDataException("The translated-routes RPC returned an unexpected response type.");
+                    throw new InvalidDataException($"The {_selectedCommand} RPC returned an unexpected response type.");
 
                 await Shell.Current.GoToAsync(
-                    nameof(TranslatedRoutesPage),
+                    _selectedCommand == "routes"
+                        ? nameof(RoutesPage)
+                        : nameof(TranslatedRoutesPage),
                     new Dictionary<string, object>
                     {
                         ["routes"] = ResponseProjector.ProjectRoutes(routesResponse)

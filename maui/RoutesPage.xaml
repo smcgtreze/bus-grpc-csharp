@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:utils="clr-namespace:BusGrpc.Maui.Utilities"
+             x:Class="BusGrpc.Maui.RoutesPage"
+             Title="Routes"
+             BackgroundColor="#F4F7FB">
+
+    <utils:EndpointResultsView x:Name="ResultsView"
+                               Title="Route options"
+                               Subtitle="The three fastest options, with stops and journey details"
+                               EmptyMessage="No routes were returned."/>
+</ContentPage>
