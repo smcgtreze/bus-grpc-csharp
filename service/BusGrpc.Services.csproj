@@ -11,7 +11,7 @@
   <ItemGroup>
     <Protobuf Include="..\proto\**\*.proto"
               GrpcServices="Both"
-              ProtoRoot="..\proto" />
+              ProtoRoot="..\proto\proto" />
   </ItemGroup>
 
   <ItemGroup>

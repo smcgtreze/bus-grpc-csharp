@@ -25,6 +25,10 @@
     <None Remove="lib\**" />
     <Content Remove="lib\**" />
     <EmbeddedResource Remove="lib\**" />
+    <Compile Remove="maui\**" />
+    <None Remove="maui\**" />
+    <Content Remove="maui\**" />
+    <EmbeddedResource Remove="maui\**" />
   </ItemGroup>
 
   <ItemGroup>
