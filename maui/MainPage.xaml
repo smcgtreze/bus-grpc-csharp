@@ -4,33 +4,40 @@
              x:Class="BusGrpc.Maui.MainPage"
              BackgroundColor="#F4F7FB">
 
-    <Grid RowDefinitions="72,*" ColumnDefinitions="280,*"
+    <ScrollView x:Name="PageScroll" Orientation="Vertical"
+                VerticalScrollBarVisibility="Never"
+                HorizontalScrollBarVisibility="Never">
+    <Grid x:Name="MainLayout" RowDefinitions="72,*" ColumnDefinitions="280,*"
           Padding="18" RowSpacing="14" ColumnSpacing="14">
 
-        <Border Grid.Row="0" Grid.ColumnSpan="2"
+        <Border x:Name="HeaderPanel" Grid.Row="0" Grid.ColumnSpan="2"
                 StrokeThickness="0" BackgroundColor="#16324F"
                 Padding="22,12" StrokeShape="RoundRectangle 16">
-            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+            <Grid x:Name="HeaderContent" ColumnDefinitions="*,Auto"
+                  RowDefinitions="Auto" VerticalOptions="Center">
                 <VerticalStackLayout>
                     <Label Text="Bus gRPC Console" TextColor="White"
                            FontSize="21" FontAttributes="Bold"/>
                     <Label Text="GTFS transport service client"
                            TextColor="#BFD4E8" FontSize="12"/>
                 </VerticalStackLayout>
-                <HorizontalStackLayout Grid.Column="1" Spacing="10" VerticalOptions="Center">
+                <Grid x:Name="ServerControls" Grid.Column="1"
+                      ColumnDefinitions="Auto,*" ColumnSpacing="10"
+                      VerticalOptions="Center">
                     <Label Text="Server" TextColor="#DCE8F4" VerticalOptions="Center"/>
-                    <Border Stroke="#547795" StrokeThickness="1"
+                    <Border x:Name="ServerEntryBorder" Grid.Column="1"
+                            Stroke="#547795" StrokeThickness="1"
                             BackgroundColor="#FFFFFF" StrokeShape="RoundRectangle 8"
-                            Padding="8,0" WidthRequest="260">
+                            Padding="8,0" WidthRequest="260" HorizontalOptions="Fill">
                         <Entry x:Name="ServerEntry" Text="http://localhost:5000"
                                TextColor="#18324A" PlaceholderColor="#7A8EA1"
                                ClearButtonVisibility="WhileEditing"/>
                     </Border>
-                </HorizontalStackLayout>
+                </Grid>
             </Grid>
         </Border>
 
-        <Border Grid.Row="1" Grid.Column="0" StrokeThickness="0"
+        <Border x:Name="CommandPanel" Grid.Row="1" Grid.Column="0" StrokeThickness="0"
                 BackgroundColor="White" Padding="14"
                 StrokeShape="RoundRectangle 16">
             <Grid RowDefinitions="Auto,*">
@@ -69,7 +76,19 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1" Grid.Column="1"
+        <Border x:Name="CompactPickerBorder" Grid.Row="1"
+                IsVisible="False"
+                Stroke="#A8BBCB" StrokeThickness="1"
+                BackgroundColor="White" Padding="8,0"
+                StrokeShape="RoundRectangle 10">
+            <Picker x:Name="CompactCommandPicker"
+                    Title="Select an RPC method"
+                    TextColor="#16324F" TitleColor="#526777"
+                    BackgroundColor="Transparent"
+                    SelectedIndexChanged="OnCompactCommandChanged"/>
+        </Border>
+
+        <Grid x:Name="ContentPanel" Grid.Row="1" Grid.Column="1"
               RowDefinitions="Auto,*" RowSpacing="14">
             <Border Grid.Row="0" StrokeThickness="0"
                     BackgroundColor="White" Padding="18"
@@ -98,7 +117,7 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Row="1" StrokeThickness="0"
+            <Border x:Name="ResponsePanel" Grid.Row="1" StrokeThickness="0"
                     BackgroundColor="#102A43" Padding="18"
                     StrokeShape="RoundRectangle 16">
                 <Grid RowDefinitions="Auto,*" RowSpacing="10">
@@ -124,4 +143,5 @@
             </Border>
         </Grid>
     </Grid>
+    </ScrollView>
 </ContentPage>

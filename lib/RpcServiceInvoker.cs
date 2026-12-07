@@ -61,7 +61,11 @@ public static class RpcServiceInvoker
                     .GetVehiclePositionsAsync(value).ResponseAsync),
             "routes" or "translated-routes" => SendAsync<RoutesRequest, RoutesResponse>(request,
                 value => new RouteService.RouteServiceClient(channel).GetRoutesAsync(value).ResponseAsync,
-                value => value.Key = RoutesKeyReader.ReadFromApplicationDirectory()),
+                value =>
+                {
+                    if (string.IsNullOrWhiteSpace(value.Key?.ApiKey))
+                        value.Key = RoutesKeyReader.ReadFromApplicationDirectory();
+                }),
             "stops-in-radius" => SendAsync<StopsInRadiusRequest, StopsInRadiusResponse>(request,
                 value => new StopsInRadiusService.StopsInRadiusServiceClient(channel)
                     .GetStopsInRadiusAsync(value).ResponseAsync),

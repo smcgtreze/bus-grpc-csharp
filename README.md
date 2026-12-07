@@ -66,10 +66,19 @@ From the repository root:
 dotnet run --project .\server\BusGrpc.Server.csproj
 ```
 
-It listens on `localhost:5000` using plaintext HTTP/2. All ten services from the
-[protobuf definitions](../proto) are exposed, with server reflection enabled so
-Evans does not need local `.proto` files. This is a local development host, not a
-TLS-enabled or authenticated public server. Stop it with Ctrl+C.
+By default, it listens on `localhost:5000` using plaintext HTTP/2. To allow
+devices on your local network to connect, start it with:
+
+```powershell
+dotnet run --project .\server\BusGrpc.Server.csproj -- --listen-host 0.0.0.0
+```
+
+`--listen-host` accepts only `localhost` or `0.0.0.0`. The latter listens on
+all network interfaces; allow the port through your private-network firewall
+only when needed. All ten services from the [protobuf definitions](../proto)
+are exposed, with server reflection enabled so Evans does not need local
+`.proto` files. This is a local development host, not a TLS-enabled or
+authenticated public server. Stop it with Ctrl+C.
 
 ## Use the CLI client
 
@@ -111,12 +120,22 @@ The GUI provides the same ten RPC commands as the CLI. Select a method, enter
 its request fields, and select **Execute RPC**. The server address defaults to
 `http://localhost:5000` and can be changed in the header. Repeated fields accept
 comma-separated values. The `routes` and `translated-routes` commands use
-`client\appsettings.local.json`; `translated-routes` also requires
-`GEOAPIFY_API_KEY`.
+BusMaps and Geoapify API keys. Pass the keys as MSBuild properties when
+building/running the MAUI app:
 
-For the `routes` command, the `RoutesRequest.key` values are read from
-`client\appsettings.local.json` rather than prompted for. Create that local file
-with this structure and fill in your own key:
+```powershell
+dotnet build .\maui\BusGrpc.Maui.csproj -f net10.0-android -c Debug -t:Run `
+  -p:BusMapsApiKey='your-busmaps-api-key' `
+  -p:GeoapifyApiKey='your-geoapify-api-key'
+```
+
+`routes` requires `BusMapsApiKey`; `translated-routes` requires both
+properties. The values are embedded in the app assembly, so they can be
+extracted from a distributed APK. Use this only for private testing; a public
+release should keep provider keys on a server instead.
+
+The CLI client reads its BusMaps routes key from
+`client\appsettings.local.json`. Create that local file with this structure:
 
 ```json
 {
@@ -129,14 +148,13 @@ with this structure and fill in your own key:
 Find your key here https://busmaps.com/en/developers/profile#api
 ```
 
-The local config is ignored by Git and is copied to the build output for local
-runs. Other RPC commands continue to prompt for their request fields.
+The local config is ignored by Git and is copied to the CLI build output for
+local runs. Other RPC commands continue to prompt for their request fields.
 
 The `translated-routes` command uses Geoapify to convert the prompted origin
 and destination address names into `latitude,longitude` coordinates before
-calling the routes service. It prints the elapsed lookup time for each address.
-Set the `GEOAPIFY_API_KEY` environment variable to your Geoapify key before
-starting the client.
+calling the routes service. In the CLI, set `GEOAPIFY_API_KEY` before starting
+the client; in the MAUI app, pass `-p:GeoapifyApiKey=<your-key>` when building.
 
 In another terminal:
 

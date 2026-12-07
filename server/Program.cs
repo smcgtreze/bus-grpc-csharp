@@ -4,7 +4,13 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.WebHost.UseUrls("http://localhost:5000");
+var listenHost = builder.Configuration["listen-host"] ?? "localhost";
+if (listenHost is not ("localhost" or "0.0.0.0"))
+{
+    throw new ArgumentException("--listen-host must be either localhost or 0.0.0.0.");
+}
+
+builder.WebHost.UseUrls($"http://{listenHost}:5000");
 builder.WebHost.ConfigureKestrel(options =>
 {
     options.ConfigureEndpointDefaults(endpoint => endpoint.Protocols = HttpProtocols.Http2);

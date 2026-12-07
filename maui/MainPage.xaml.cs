@@ -1,4 +1,5 @@
 ﻿using System.Collections;
+using System.Reflection;
 using System.Text.Json;
 using BusGrpc.Client.Shared;
 using Google.Protobuf;
@@ -14,12 +15,15 @@ public partial class MainPage : ContentPage
     private readonly Dictionary<string, string> _fieldValues = new(StringComparer.Ordinal);
     private readonly HttpClient _geocodingHttpClient = new();
     private string _selectedCommand = "alerts";
+    private bool? _isCompactLayout;
 
     public MainPage()
     {
         InitializeComponent();
         CommandList.ItemsSource = RpcServiceInvoker.Commands;
+        CompactCommandPicker.ItemsSource = RpcServiceInvoker.Commands.ToList();
         CommandList.SelectedItem = _selectedCommand;
+        CompactCommandPicker.SelectedItem = _selectedCommand;
         BuildRequestFields(_selectedCommand);
     }
 
@@ -28,8 +32,110 @@ public partial class MainPage : ContentPage
         if (e.CurrentSelection.FirstOrDefault() is not string command)
             return;
 
+        SelectCommand(command);
+    }
+
+    private void OnCompactCommandChanged(object? sender, EventArgs e)
+    {
+        if (CompactCommandPicker.SelectedItem is string command)
+            SelectCommand(command);
+    }
+
+    private void SelectCommand(string command)
+    {
         _selectedCommand = command;
+        if (!Equals(CommandList.SelectedItem, command))
+            CommandList.SelectedItem = command;
+        if (!Equals(CompactCommandPicker.SelectedItem, command))
+            CompactCommandPicker.SelectedItem = command;
         BuildRequestFields(command);
+    }
+
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+
+        if (width <= 0 || height <= 0)
+            return;
+
+        var isCompact = width < 700;
+        if (_isCompactLayout == isCompact)
+        {
+            if (!isCompact && Math.Abs(MainLayout.HeightRequest - height) > 1)
+                MainLayout.HeightRequest = height;
+            return;
+        }
+
+        _isCompactLayout = isCompact;
+        MainLayout.HeightRequest = isCompact ? -1 : height;
+        if (isCompact)
+        {
+            SetRows(MainLayout, GridLength.Auto, GridLength.Auto, GridLength.Auto);
+            SetColumns(MainLayout, GridLength.Star);
+            MainLayout.Padding = 12;
+            MainLayout.RowSpacing = 10;
+            MainLayout.ColumnSpacing = 0;
+
+            SetGridPosition(HeaderPanel, 0, 0);
+            Grid.SetColumnSpan(HeaderPanel, 1);
+            SetGridPosition(CompactPickerBorder, 1, 0);
+            SetGridPosition(ContentPanel, 2, 0);
+            CommandPanel.IsVisible = false;
+            CompactPickerBorder.IsVisible = true;
+
+            SetRows(HeaderContent, GridLength.Auto, GridLength.Auto);
+            SetColumns(HeaderContent, GridLength.Star);
+            SetGridPosition(ServerControls, 1, 0);
+            ServerEntryBorder.ClearValue(WidthRequestProperty);
+            HeaderPanel.Padding = new Thickness(14, 12);
+
+            SetRows(ContentPanel, GridLength.Auto, GridLength.Auto);
+            ResponsePanel.HeightRequest = 320;
+        }
+        else
+        {
+            SetRows(MainLayout, new GridLength(72), GridLength.Star);
+            SetColumns(MainLayout, new GridLength(280), GridLength.Star);
+            MainLayout.Padding = 18;
+            MainLayout.RowSpacing = 14;
+            MainLayout.ColumnSpacing = 14;
+
+            SetGridPosition(HeaderPanel, 0, 0);
+            Grid.SetColumnSpan(HeaderPanel, 2);
+            SetGridPosition(CommandPanel, 1, 0);
+            SetGridPosition(ContentPanel, 1, 1);
+            CommandPanel.IsVisible = true;
+            CompactPickerBorder.IsVisible = false;
+
+            SetRows(HeaderContent, GridLength.Auto);
+            SetColumns(HeaderContent, GridLength.Star, GridLength.Auto);
+            SetGridPosition(ServerControls, 0, 1);
+            ServerEntryBorder.WidthRequest = 260;
+            HeaderPanel.Padding = new Thickness(22, 12);
+
+            SetRows(ContentPanel, GridLength.Auto, GridLength.Star);
+            ResponsePanel.ClearValue(HeightRequestProperty);
+        }
+    }
+
+    private static void SetRows(Grid grid, params GridLength[] heights)
+    {
+        grid.RowDefinitions.Clear();
+        foreach (var height in heights)
+            grid.RowDefinitions.Add(new RowDefinition(height));
+    }
+
+    private static void SetColumns(Grid grid, params GridLength[] widths)
+    {
+        grid.ColumnDefinitions.Clear();
+        foreach (var width in widths)
+            grid.ColumnDefinitions.Add(new ColumnDefinition(width));
+    }
+
+    private static void SetGridPosition(VisualElement element, int row, int column)
+    {
+        Grid.SetRow(element, row);
+        Grid.SetColumn(element, column);
     }
 
     private void BuildRequestFields(string command)
@@ -147,10 +253,40 @@ public partial class MainPage : ContentPage
     {
         var request = RpcServiceInvoker.CreateRequest(command);
         ApplyFieldValues(request);
-        if (command == "translated-routes")
-            await TranslatedRoutesPreparer.PrepareAsync((RoutesRequest)request, _geocodingHttpClient);
+        if (request is RoutesRequest routesRequest)
+        {
+            routesRequest.Key = new Key
+            {
+                ApiKey = GetBuildApiKey("BusMapsApiKey"),
+                CapiHost = "busmaps.com",
+                Port = 8443
+            };
+
+            if (command == "translated-routes")
+            {
+                var geoapifyApiKey = GetBuildApiKey("GeoapifyApiKey");
+                await TranslatedRoutesPreparer.PrepareAsync(
+                    routesRequest, _geocodingHttpClient, geoapifyApiKey);
+            }
+        }
 
         return await RpcServiceInvoker.InvokeAsync(channel, command, request);
+    }
+
+    private static string GetBuildApiKey(string metadataKey)
+    {
+        var apiKey = typeof(MainPage)
+            .Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(attribute => attribute.Key == metadataKey)
+            ?.Value;
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            throw new InvalidOperationException(
+                $"Build the app with -p:{metadataKey}=<your-api-key> before using this command.");
+        }
+
+        return apiKey;
     }
 
     private void ApplyFieldValues(IMessage message, string fieldPath = "")
@@ -169,25 +305,21 @@ public partial class MainPage : ContentPage
                 var nested = field.MessageType.Parser.ParseFrom(Array.Empty<byte>());
                 ApplyFieldValues(nested, prompt);
                 field.Accessor.SetValue(message, nested);
+                continue;
             }
-            else if (field.IsRepeated)
-            {
-                if (!_fieldValues.TryGetValue(prompt, out var text) || string.IsNullOrWhiteSpace(text))
-                    continue;
 
+            if (!_fieldValues.TryGetValue(prompt, out var text) || string.IsNullOrWhiteSpace(text))
+                continue;
+
+            if (field.IsRepeated)
+            {
                 var values = (IList)field.Accessor.GetValue(message);
                 foreach (var item in text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-                {
-                    var value = ProtobufFieldValueParser.Parse(field, item);
-                    values.Add(value);
-                }
+                    values.Add(ProtobufFieldValueParser.Parse(field, item));
+                continue;
             }
-            else
-            {
-                if (!_fieldValues.TryGetValue(prompt, out var text) || string.IsNullOrWhiteSpace(text))
-                    continue;
-                field.Accessor.SetValue(message, ProtobufFieldValueParser.Parse(field, text));
-            }
+
+            field.Accessor.SetValue(message, ProtobufFieldValueParser.Parse(field, text));
         }
     }
 

@@ -10,15 +10,24 @@ public static class TranslatedRoutesPreparer
         RoutesRequest request,
         HttpClient httpClient)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(httpClient);
-
         var apiKey = Environment.GetEnvironmentVariable("GEOAPIFY_API_KEY");
         if (string.IsNullOrWhiteSpace(apiKey))
         {
             throw new InvalidOperationException(
                 "Set the GEOAPIFY_API_KEY environment variable to use translated-routes.");
         }
+
+        return await PrepareAsync(request, httpClient, apiKey);
+    }
+
+    public static async Task<(TimeSpan OriginElapsed, TimeSpan DestinationElapsed)> PrepareAsync(
+        RoutesRequest request,
+        HttpClient httpClient,
+        string apiKey)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(httpClient);
+        ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
 
         var originTask = GeocodeWithTimingAsync(httpClient, request.Origin, apiKey);
         var destinationTask = GeocodeWithTimingAsync(httpClient, request.Destination, apiKey);
