@@ -7,6 +7,8 @@ namespace BusGrpc.Client.Shared;
 
 public static class ResponseProjector
 {
+    private const int nResults = 3;
+
     public static object Project(IMessage response)
     {
         if (response is not RoutesResponse routesResponse)
@@ -18,12 +20,21 @@ public static class ResponseProjector
         return ProjectRoutes(routesResponse);
     }
 
+    public static string Serialize(IMessage response) =>
+    JsonSerializer.Serialize(
+        Project(response),
+        new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        });
+
     public static ProjectedRoutesResponse ProjectRoutes(RoutesResponse response) =>
         new()
         {
             Routes = response.Routes
                 .OrderBy(route => route.Duration)
-                .Take(3)
+                .Take(nResults)
                 .Select((route, index) => new ProjectedRoute
                 {
                     Position = index + 1,
@@ -56,15 +67,6 @@ public static class ResponseProjector
                 })
                 .ToArray()
         };
-
-    public static string Serialize(IMessage response) =>
-        JsonSerializer.Serialize(
-            Project(response),
-            new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-            });
 
     private static ProjectedTransport? ProjectTransport(Transport? transport) =>
         transport is null

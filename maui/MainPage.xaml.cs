@@ -12,6 +12,7 @@ namespace BusGrpc.Maui;
 
 public partial class MainPage : ContentPage
 {
+    private const int CompactLayoutBreakpoint = 700;
     private readonly Dictionary<string, string> _fieldValues = new(StringComparer.Ordinal);
     private readonly HttpClient _geocodingHttpClient = new();
     private string _selectedCommand = "alerts";
@@ -58,78 +59,86 @@ public partial class MainPage : ContentPage
         if (width <= 0 || height <= 0)
             return;
 
-        var isCompact = width < 700;
-        if (_isCompactLayout == isCompact)
+        var isCompactLayout = width < CompactLayoutBreakpoint;
+        if (_isCompactLayout == isCompactLayout)
         {
-            if (!isCompact && Math.Abs(MainLayout.HeightRequest - height) > 1)
+            if (!isCompactLayout && Math.Abs(MainLayout.HeightRequest - height) > 1)
                 MainLayout.HeightRequest = height;
             return;
         }
 
-        _isCompactLayout = isCompact;
-        MainLayout.HeightRequest = isCompact ? -1 : height;
-        if (isCompact)
-        {
-            SetRows(MainLayout, GridLength.Auto, GridLength.Auto, GridLength.Auto);
-            SetColumns(MainLayout, GridLength.Star);
-            MainLayout.Padding = 12;
-            MainLayout.RowSpacing = 10;
-            MainLayout.ColumnSpacing = 0;
+        _isCompactLayout = isCompactLayout;
 
-            SetGridPosition(HeaderPanel, 0, 0);
-            Grid.SetColumnSpan(HeaderPanel, 1);
-            SetGridPosition(CompactPickerBorder, 1, 0);
-            SetGridPosition(ContentPanel, 2, 0);
-            CommandPanel.IsVisible = false;
-            CompactPickerBorder.IsVisible = true;
-
-            SetRows(HeaderContent, GridLength.Auto, GridLength.Auto);
-            SetColumns(HeaderContent, GridLength.Star);
-            SetGridPosition(ServerControls, 1, 0);
-            ServerEntryBorder.ClearValue(WidthRequestProperty);
-            HeaderPanel.Padding = new Thickness(14, 12);
-
-            SetRows(ContentPanel, GridLength.Auto, GridLength.Auto);
-            ResponsePanel.HeightRequest = 320;
-        }
+        if (isCompactLayout)
+            ConfigureCompactLayout();
         else
-        {
-            SetRows(MainLayout, new GridLength(72), GridLength.Star);
-            SetColumns(MainLayout, new GridLength(280), GridLength.Star);
-            MainLayout.Padding = 18;
-            MainLayout.RowSpacing = 14;
-            MainLayout.ColumnSpacing = 14;
+            ConfigureWideLayout(height);
+    }
 
-            SetGridPosition(HeaderPanel, 0, 0);
-            Grid.SetColumnSpan(HeaderPanel, 2);
-            SetGridPosition(CommandPanel, 1, 0);
-            SetGridPosition(ContentPanel, 1, 1);
-            CommandPanel.IsVisible = true;
-            CompactPickerBorder.IsVisible = false;
+    private void ConfigureCompactLayout()
+    {
+        // Compact means the available width is below 700 device-independent pixels:
+        // stack the panels vertically and replace the command column with a picker.
+        MainLayout.HeightRequest = -1;
+        SetRows(MainLayout, GridLength.Auto, GridLength.Auto, GridLength.Auto);
+        SetColumns(MainLayout, GridLength.Star);
+        MainLayout.Padding = 12;
+        MainLayout.RowSpacing = 10;
+        MainLayout.ColumnSpacing = 0;
 
-            SetRows(HeaderContent, GridLength.Auto);
-            SetColumns(HeaderContent, GridLength.Star, GridLength.Auto);
-            SetGridPosition(ServerControls, 0, 1);
-            ServerEntryBorder.WidthRequest = 260;
-            HeaderPanel.Padding = new Thickness(22, 12);
+        SetGridPosition(HeaderPanel, 0, 0);
+        Grid.SetColumnSpan(HeaderPanel, 1);
+        SetGridPosition(CompactPickerBorder, 1, 0);
+        SetGridPosition(ContentPanel, 2, 0);
+        CommandPanel.IsVisible = false;
+        CompactPickerBorder.IsVisible = true;
 
-            SetRows(ContentPanel, GridLength.Auto, GridLength.Star);
-            ResponsePanel.ClearValue(HeightRequestProperty);
-        }
+        SetRows(HeaderContent, GridLength.Auto, GridLength.Auto);
+        SetColumns(HeaderContent, GridLength.Star);
+        SetGridPosition(ServerControls, 1, 0);
+        ServerEntryBorder.ClearValue(WidthRequestProperty);
+        HeaderPanel.Padding = new Thickness(14, 12);
+
+        SetRows(ContentPanel, GridLength.Auto, GridLength.Auto);
+        ResponsePanel.HeightRequest = 320;
+    }
+
+    private void ConfigureWideLayout(double height)
+    {
+        MainLayout.HeightRequest = height;
+        SetRows(MainLayout, new GridLength(72), GridLength.Star);
+        SetColumns(MainLayout, new GridLength(280), GridLength.Star);
+        MainLayout.Padding = 18;
+        MainLayout.RowSpacing = 14;
+        MainLayout.ColumnSpacing = 14;
+
+        SetGridPosition(HeaderPanel, 0, 0);
+        Grid.SetColumnSpan(HeaderPanel, 2);
+        SetGridPosition(CommandPanel, 1, 0);
+        SetGridPosition(ContentPanel, 1, 1);
+        CommandPanel.IsVisible = true;
+        CompactPickerBorder.IsVisible = false;
+
+        SetRows(HeaderContent, GridLength.Auto);
+        SetColumns(HeaderContent, GridLength.Star, GridLength.Auto);
+        SetGridPosition(ServerControls, 0, 1);
+        ServerEntryBorder.WidthRequest = 260;
+        HeaderPanel.Padding = new Thickness(22, 12);
+
+        SetRows(ContentPanel, GridLength.Auto, GridLength.Star);
+        ResponsePanel.ClearValue(HeightRequestProperty);
     }
 
     private static void SetRows(Grid grid, params GridLength[] heights)
     {
         grid.RowDefinitions.Clear();
-        foreach (var height in heights)
-            grid.RowDefinitions.Add(new RowDefinition(height));
+        heights.ToList().ForEach(height => grid.RowDefinitions.Add(new RowDefinition(height)));
     }
 
     private static void SetColumns(Grid grid, params GridLength[] widths)
     {
         grid.ColumnDefinitions.Clear();
-        foreach (var width in widths)
-            grid.ColumnDefinitions.Add(new ColumnDefinition(width));
+        widths.ToList().ForEach(width => grid.ColumnDefinitions.Add(new ColumnDefinition(width)));
     }
 
     private static void SetGridPosition(VisualElement element, int row, int column)
@@ -155,7 +164,7 @@ public partial class MainPage : ContentPage
     {
         foreach (var field in message.Descriptor.Fields.InFieldNumberOrder())
         {
-            if (commandIsRoutesRequest && field.Name == "key")
+            if (field.Name == "key")
                 continue;
 
             var prompt = $"{fieldPath}.{field.Name}";
@@ -173,9 +182,10 @@ public partial class MainPage : ContentPage
                 FontSize = 12,
                 FontAttributes = FontAttributes.Bold
             };
+
             var entry = new Entry
             {
-                Placeholder = field.IsRepeated ? "value 1, value 2" : "Optional",
+                Placeholder = !field.HasPresence ? "Required" : "Optional",
                 TextColor = Color.FromArgb("#16324F"),
                 PlaceholderColor = Color.FromArgb("#98A8B7"),
                 BackgroundColor = Color.FromArgb("#F7F9FC")
@@ -186,9 +196,6 @@ public partial class MainPage : ContentPage
             RequestFields.Add(entry);
         }
     }
-
-    private bool commandIsRoutesRequest =>
-        _selectedCommand is "routes" or "translated-routes";
 
     private async void OnExecuteClicked(object? sender, EventArgs e)
     {
@@ -253,15 +260,15 @@ public partial class MainPage : ContentPage
     {
         var request = RpcServiceInvoker.CreateRequest(command);
         ApplyFieldValues(request);
+        RpcServiceInvoker.SetKey(request, new Key
+        {
+            ApiKey = GetBuildApiKey("BusMapsApiKey"),
+            CapiHost = "busmaps.com",
+            Port = 8443
+        });
+
         if (request is RoutesRequest routesRequest)
         {
-            routesRequest.Key = new Key
-            {
-                ApiKey = GetBuildApiKey("BusMapsApiKey"),
-                CapiHost = "busmaps.com",
-                Port = 8443
-            };
-
             if (command == "translated-routes")
             {
                 var geoapifyApiKey = GetBuildApiKey("GeoapifyApiKey");
@@ -296,6 +303,9 @@ public partial class MainPage : ContentPage
 
         foreach (var field in message.Descriptor.Fields.InFieldNumberOrder())
         {
+            if (field.Name == "key")
+                continue;
+
             var prompt = $"{fieldPath}.{field.Name}";
             if (field.FieldType == FieldType.Message)
             {

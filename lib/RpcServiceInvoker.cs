@@ -37,6 +37,20 @@ public static class RpcServiceInvoker
             _ => throw new ArgumentOutOfRangeException(nameof(command), command, "Unknown RPC.")
         };
 
+    public static void SetKey(IMessage request, Key key)
+    {
+        var keyField = FindKeyField(request);
+        keyField?.Accessor.SetValue(request, key);
+    }
+
+    private static Google.Protobuf.Reflection.FieldDescriptor? FindKeyField(IMessage request)
+    {
+        return request.Descriptor.Fields.InFieldNumberOrder().ToList().Find(field =>
+            field.Name == "key" &&
+            field.FieldType == Google.Protobuf.Reflection.FieldType.Message &&
+            field.MessageType.ClrType == typeof(Key));
+    }
+
     public static Task<IMessage> InvokeAsync(GrpcChannel channel, string command, IMessage request) =>
         command switch
         {
@@ -60,12 +74,7 @@ public static class RpcServiceInvoker
                 value => new VehiclePositionsService.VehiclePositionsServiceClient(channel)
                     .GetVehiclePositionsAsync(value).ResponseAsync),
             "routes" or "translated-routes" => SendAsync<RoutesRequest, RoutesResponse>(request,
-                value => new RouteService.RouteServiceClient(channel).GetRoutesAsync(value).ResponseAsync,
-                value =>
-                {
-                    if (string.IsNullOrWhiteSpace(value.Key?.ApiKey))
-                        value.Key = RoutesKeyReader.ReadFromApplicationDirectory();
-                }),
+                value => new RouteService.RouteServiceClient(channel).GetRoutesAsync(value).ResponseAsync),
             "stops-in-radius" => SendAsync<StopsInRadiusRequest, StopsInRadiusResponse>(request,
                 value => new StopsInRadiusService.StopsInRadiusServiceClient(channel)
                     .GetStopsInRadiusAsync(value).ResponseAsync),
@@ -85,6 +94,9 @@ public static class RpcServiceInvoker
             throw new ArgumentException($"Command request must be a {typeof(TRequest).Name}.", nameof(request));
 
         configureRequest?.Invoke(typedRequest);
+        var keyField = FindKeyField(typedRequest);
+        keyField?.Accessor.SetValue(typedRequest, RoutesKeyReader.ReadFromApplicationDirectory());
+
         return await send(typedRequest);
     }
 }
